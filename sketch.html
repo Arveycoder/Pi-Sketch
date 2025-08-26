@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PI-SKETCH - Face Sketching Tool</title>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <script src="sketch-database.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: white;
+      animation: fadeIn 1s ease-in;
+    }
+
+    .fade-in {
+      animation: fadeIn 1s ease-in;
+    }
+
+    .top-bar {
+      background-color: rgba(0, 0, 0, 0.4);
+      padding: 15px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(8px);
+    }
+
+    .top-bar h1 {
+      font-size: 1.8em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .top-bar button {
+      background-color: #1e3c72;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.3s ease, transform 0.2s ease;
+      font-size: 1em;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .top-bar button:hover {
+      background-color: #2a5298;
+      transform: scale(1.05);
+    }
+
+    .container {
+      display: flex;
+      height: calc(100vh - 70px);
+    }
+
+    .sidebar {
+      width: 270px;
+      background-color: rgba(0, 0, 0, 0.35);
+      padding: 20px;
+      overflow-y: auto;
+      border-right: 2px solid rgba(255, 255, 255, 0.1);
+      animation: slideInLeft 0.8s ease;
+      backdrop-filter: blur(6px);
+    }
+
+    .sidebar h2 {
+      font-size: 1.4em;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    .sidebar li button,
+    .sidebar .back-btn {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      color: white;
+      border: none;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.3s ease, transform 0.2s ease;
+      box-shadow: inset 0 0 5px rgba(255,255,255,0.1);
+    }
+
+    .sidebar li button:hover,
+    .sidebar .back-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateX(5px);
+    }
+
+    .main-panel {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      animation: fadeIn 1.2s ease;
+    }
+
+    .placeholder {
+      text-align: center;
+      opacity: 0.7;
+    }
+
+    .placeholder span {
+      font-size: 3em;
+      margin: 10px;
+      display: inline-block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideInLeft {
+      from { transform: translateX(-100px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Hover Preview Styles */
+    .hover-preview {
+      position: fixed;
+      z-index: 1000;
+      background: rgba(0, 0, 0, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 8px;
+      padding: 10px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      max-width: 300px;
+      max-height: 300px;
+    }
+
+    .hover-preview img {
+      width: 100%;
+      height: auto;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .hover-preview .preview-text {
+      color: white;
+      font-size: 12px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .sidebar li button:hover {
+      position: relative;
+    }
+  </style>
+</head>
+<body>
+  <!-- Hover Preview Tooltip -->
+  <div id="hover-preview" class="hover-preview hidden">
+    <img id="preview-img" src="" alt="Preview" />
+    <div class="preview-text" id="preview-label"></div>
+  </div>
+
+  <div class="top-bar">
+    <button onclick="goBack()">🔙 Back</button>
+    <h1>👤 PI-SKETCH</h1>
+    <div>
+      <button onclick="goNext()" style="margin-right:10px;">➡ Next</button>
+      <button onclick="downloadJSON()">📥 Download JSON</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="sidebar" id="sidebar">
+      <div id="feature-list">
+        <h2>👥 Facial Features</h2>
+        <ul>
+          <li><button onclick="goToSubOptions('Hair Type')">💇 Hair Type</button></li>
+          <li><button onclick="goToSubOptions('Face Shape')">😊 Face Shape</button></li>
+          <li><button onclick="goToSubOptions('Eyebrow')">︶   ︶ Eyebrow</button></li>
+          <li><button onclick="goToSubOptions('Eye Shape')">👁️ Eye Shape</button></li>
+          <li><button onclick="goToSubOptions('Nose Shape')">👃 Nose Shape</button></li>
+          <li><button onclick="goToSubOptions('Lip Shape')">👄 Lip Shape</button></li>
+          <li><button onclick="goToSubOptions('Facial Hair')">🧔 Facial Hair</button></li>
+          <li><button onclick="goToSubOptions('Head/Facial Wear')">🤠Head/Facial Wear</button></li>
+          <li><button onclick="goToSubOptions('Facial Feature')">👩‍🦲Facial Feature</button></li>
+        </ul>
+      </div>
+
+      <div id="sub-options" class="hidden">
+        <h2 id="feature-title">Select Option</h2>
+        <ul id="sub-option-list"></ul>
+        <button class="back-btn" onclick="goBackToFeatureList()">⬅ Back</button>
+      </div>
+    </div>
+
+    <div class="main-panel">
+      <div class="placeholder" id="placeholder">
+        <span id="preview-icon">👤</span>
+        <p id="preview-text">Select facial features to build your sketch</p>
+      </div>
+      
+      <!-- Flash Face Style Canvas Drawing Area -->
+      <div id="sketch-display" class="hidden" style="text-align: center; max-width: 800px; margin: 0 auto;">
+        <div style="background: rgba(255,255,255,0.05); border-radius: 15px; padding: 20px; margin-bottom: 20px;">
+          <canvas id="sketch-canvas" width="600" height="700" style="border: 2px solid rgba(255,255,255,0.2); border-radius: 10px; background: white; cursor: crosshair;"></canvas>
+        </div>
+        
+        <!-- Drawing Controls -->
+        <div style="margin-bottom: 20px;">
+          <button onclick="clearCanvas()" style="background: rgba(255,255,255,0.1); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin: 0 10px; transition: all 0.3s ease;">🗑️ Clear Canvas</button>
+          <button onclick="undoLastFeature()" style="background: rgba(255,255,255,0.1); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin: 0 10px; transition: all 0.3s ease;">↶ Undo</button>
+          <button onclick="saveCanvas()" style="background: rgba(255,255,255,0.1); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin: 0 10px; transition: all 0.3s ease;">💾 Save Sketch</button>
+        </div>
+        
+        <!-- Drawing Tools -->
+        <div style="margin-bottom: 20px;">
+          <label style="color: white; margin-right: 10px;">Brush Size:</label>
+          <input type="range" id="brush-size" min="1" max="20" value="3" style="width: 100px; margin-right: 20px;">
+          <span id="brush-size-value" style="color: white;">3px</span>
+          
+          <label style="color: white; margin-left: 20px; margin-right: 10px;">Color:</label>
+          <input type="color" id="brush-color" value="#000000" style="width: 50px; height: 30px; border: none; border-radius: 4px;">
+        </div>
+        
+        <!-- Progress Indicator -->
+        <div style="margin-top: 20px;">
+          <div style="background: rgba(255,255,255,0.1); height: 6px; border-radius: 3px; overflow: hidden; margin-bottom: 10px;">
+            <div id="drawing-progress" style="height: 100%; background: linear-gradient(90deg, #4CAF50, #8BC34A); width: 0%; transition: width 0.5s ease;"></div>
+          </div>
+          <p id="progress-text" style="color: white; font-size: 14px; margin: 0;">Ready to draw</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const subOptions = {
+      "Hair Type": ["Bald", "Straight", "Wavy", "Curly", "Coily"],
+      "Face Shape": ["Square", "Rectangle", "Heart", "Diamond", "Triangle", 
+        "Oblong", "Inverted Triangle", "Pearl", "Round", "Oval"],
+      "Eyebrow": ["Straight Brow", "Arched Brow", "Thick Brow", "Thin Brow"],
+      "Eye Shape": ["Almonds", "Round", "Monolid", "Hooded", 
+        "Upturned", "Down Turned", "Close Set", "Wide Set", "Deep Set", "Portruding"],
+      "Nose Shape": ["Roman", "Greek", "Nubian", "Hawk", "Snub", "Bulbous",
+        "Hooked", "Flat", "Upturned", "Aquiline"],
+      "Lip Shape": ["Full", "Thin", "Round", "Heart Shaped", "Bow Shaped",
+        "Wide", "Down Turned", "Lip Turned", "Uneven", "Top Heavy"],
+      "Facial Hair": ["Beard", "Mustache"],
+      "Head/Facial Wear": ["Hat", "Glasses", "Sunglasses", "Ski-Mask", "Bandana", "Headband"],
+      "Facial Feature": ["Burnt mark", "Scars", "Acne"],
+    };
+  
+    let selectedData = {};
+    let lastResult = null; // stores { model, imageUrl, receivedAt, extra }
+    let hoverTimeout = null;
+    
+    // Use the external sketch database
+    const sketchImages = sketchDatabase;
+    
+    // Current face composition
+    let currentFace = {
+      "Face Shape": null,
+      "Hair Type": null,
+      "Eyebrow": null,
+      "Eye Shape": null,
+      "Nose Shape": null,
+      "Lip Shape": null,
+      "Facial Hair": null,
+      "Head/Facial Wear": null,
+      "Facial Feature": null
+    };
+    
+    const selectedGender = localStorage.getItem("selectedGender") || 'male';
+
+    function goBack() {
+      window.location.href = "index.html";
+    }
+
+    function goNext() {
+      try {
+        const c = document.getElementById('sketch-canvas');
+        if (c) {
+          const dataURL = c.toDataURL('image/png');
+          localStorage.setItem('lastSketchDataURL', dataURL);
+        }
+      } catch (e) {}
+      window.location.href = "summary.html";
+    }
+
+    function goToSubOptions(feature) {
+      selectedData[feature] = null;
+      document.getElementById("feature-list").classList.add("hidden");
+      document.getElementById("sub-options").classList.remove("hidden");
+      document.getElementById("feature-title").textContent = feature;
+
+      const subList = document.getElementById("sub-option-list");
+      subList.innerHTML = "";
+      (subOptions[feature] || []).forEach(sub => {
+        const li = document.createElement("li");
+        li.innerHTML = `<button onclick="selectOption('${feature}', '${sub}', '${sub}')" 
+          onmouseenter="showHoverPreview('${sub}', '${feature}')" 
+          onmouseleave="hideHoverPreview()">${sub}</button>`;
+        subList.appendChild(li);
+      });
+    }
+
+    function selectOption(feature, subFeature, value) {
+      selectedData[feature] = subFeature;
+      currentFace[feature] = subFeature;
+      
+      // Go back to feature list after selection
+      goBackToFeatureList();
+      
+      // Show the sketch display
+      document.getElementById("placeholder").classList.add("hidden");
+      document.getElementById("sketch-display").classList.remove("hidden");
+      
+      // Apply the selected feature using Flash Face style progressive drawing
+      applyFeatureDrawing(feature, subFeature, value);
+      
+      // Update preview text
+      document.getElementById("preview-text").textContent = `${subFeature}`;
+    }
+    
+    function applyFeatureDrawing(feature, subFeature, value) {
+      // Save current canvas state before drawing
+      saveCanvasState();
+      
+      // Check if we have a drawing template for this feature
+      if (featureTemplates[feature] && featureTemplates[feature][subFeature]) {
+        // Execute the drawing template
+        featureTemplates[feature][subFeature]();
+        
+        // Update progress text
+        const progressText = document.getElementById('progress-text');
+        if (progressText) {
+          progressText.textContent = `Drawing ${subFeature}...`;
+        }
+      } else {
+        // Fallback: draw a simple placeholder
+        ctx.beginPath();
+        ctx.arc(300, 225, 50, 0, 2 * Math.PI);
+        ctx.stroke();
+        drawingProgress += 10;
+        updateProgress();
+      }
+    }
+    
+    function clearSketch() {
+      // Clear the canvas
+      clearCanvas();
+      
+      // Reset current face data
+      currentFace = {
+        "Face Shape": null,
+        "Hair Type": null,
+        "Eye Shape": null,
+        "Nose Shape": null,
+        "Lip Shape": null,
+        "Facial Hair": null,
+        "Head/Facial Wear": null,
+        "Facial Feature": null
+      };
+      
+      // Show placeholder
+      document.getElementById("sketch-display").classList.add("hidden");
+      document.getElementById("placeholder").classList.remove("hidden");
+      document.getElementById("preview-text").textContent = "Select facial features to build your sketch";
+    }
+    
+    function saveSketch() {
+      saveCanvas();
+    }
+
+    function goBackToFeatureList() {
+      document.getElementById("sub-options").classList.add("hidden");
+      document.getElementById("feature-list").classList.remove("hidden");
+    }
+
+    function goBackToSubOptions() {
+      document.getElementById("final-options").classList.add("hidden");
+      document.getElementById("sub-options").classList.remove("hidden");
+    }
+
+    function downloadJSON() {
+      const data = {
+        gender: localStorage.getItem("selectedGender") || "unknown",
+        selections: selectedData,
+        lastResult
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sketch-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ---- API base URL persistence ----
+    function saveApiBaseUrl() {
+      const input = document.getElementById("api-base-url");
+      const value = (input.value || '').trim();
+      if (!value) { setStatus('Please enter an API base URL.', 'error'); return; }
+      localStorage.setItem('apiBaseUrl', value);
+      setStatus(`Saved API: ${value}`, 'info');
+    }
+
+    function loadApiBaseUrl() {
+      const saved = localStorage.getItem('apiBaseUrl') || '';
+      const input = document.getElementById("api-base-url");
+      if (input) input.value = saved;
+      return saved;
+    }
+
+    // ---- Status helper ----
+    function setStatus(message, kind = 'info') {
+      const el = document.getElementById('status-text');
+      if (!el) return;
+      el.textContent = message || '';
+      el.style.color = kind === 'error' ? '#ff8585' : kind === 'success' ? '#a3ffb3' : '#ffffff';
+    }
+
+    // ---- Run model ----
+    async function runModel(model) {
+      try {
+        const apiBase = loadApiBaseUrl();
+        if (!apiBase) { setStatus('Set API base URL first.', 'error'); return; }
+
+        const endpoint = `${apiBase.replace(/\/$/, '')}/run/${model}`;
+        setStatus(`Running ${model.toUpperCase()}...`, 'info');
+        toggleLoading(true);
+
+        const payload = {
+          gender: localStorage.getItem('selectedGender') || 'unknown',
+          selections: selectedData
+        };
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          const text = await response.text().catch(()=>'');
+          throw new Error(`HTTP ${response.status}: ${text}`);
+        }
+
+        // Expecting JSON: { image: <base64 or url>, meta?: {...} }
+        const result = await response.json();
+        await handleModelResult(model, result);
+        setStatus(`${model.toUpperCase()} complete.`, 'success');
+      } catch (err) {
+        console.error(err);
+        setStatus(`Error: ${err.message || err}`, 'error');
+      } finally {
+        toggleLoading(false);
+      }
+    }
+
+    function toggleLoading(isLoading) {
+      const buttons = document.querySelectorAll('.model-btn');
+      buttons.forEach(b => { b.disabled = isLoading; b.style.opacity = isLoading ? '0.6' : '1'; });
+    }
+
+    async function handleModelResult(model, result) {
+      const imgEl = document.getElementById('result-image');
+      const placeholder = document.getElementById('placeholder');
+
+      let imageUrl = '';
+      // Support either a direct URL or a base64 image string
+      if (result && typeof result.image === 'string') {
+        if (/^data:image\//.test(result.image)) {
+          imageUrl = result.image;
+        } else if (/^https?:\/\//.test(result.image)) {
+          imageUrl = result.image;
+        } else {
+          // Assume base64 without prefix; default to png
+          imageUrl = `data:image/png;base64,${result.image}`;
+        }
+      }
+
+      if (imageUrl) {
+        imgEl.src = imageUrl;
+        imgEl.classList.remove('hidden');
+        if (placeholder) placeholder.classList.add('hidden');
+      }
+
+      lastResult = {
+        model,
+        imageUrl: imageUrl || null,
+        receivedAt: new Date().toISOString(),
+        extra: result && result.meta ? result.meta : null
+      };
+    }
+
+    // Flash Face Style Drawing System
+    let canvas, ctx;
+    let isDrawing = false;
+    let drawingHistory = [];
+    let currentFeature = null;
+    let drawingProgress = 0;
+    let featureTemplates = {};
+    
+    // Initialize canvas when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      canvas = document.getElementById('sketch-canvas');
+      if (canvas) {
+        ctx = canvas.getContext('2d');
+        setupCanvas();
+        setupDrawingTools();
+        loadFeatureTemplates();
+      }
+    });
+    
+    function setupCanvas() {
+      // Set canvas background
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Set default drawing style
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    }
+    
+    function setupDrawingTools() {
+      // Brush size control
+      const brushSizeSlider = document.getElementById('brush-size');
+      const brushSizeValue = document.getElementById('brush-size-value');
+      const brushColorPicker = document.getElementById('brush-color');
+      
+      if (brushSizeSlider) {
+        brushSizeSlider.addEventListener('input', function() {
+          ctx.lineWidth = this.value;
+          brushSizeValue.textContent = this.value + 'px';
+        });
+      }
+      
+      if (brushColorPicker) {
+        brushColorPicker.addEventListener('change', function() {
+          ctx.strokeStyle = this.value;
+        });
+      }
+      
+      // Canvas drawing events
+      if (canvas) {
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+      }
+    }
+    
+    function startDrawing(e) {
+      isDrawing = true;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+    
+    function draw(e) {
+      if (!isDrawing) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+    
+    function stopDrawing() {
+      if (isDrawing) {
+        isDrawing = false;
+        ctx.closePath();
+        saveCanvasState();
+      }
+    }
+    
+    function saveCanvasState() {
+      drawingHistory.push(canvas.toDataURL());
+      if (drawingHistory.length > 20) {
+        drawingHistory.shift();
+      }
+    }
+    
+    function undoLastFeature() {
+      if (drawingHistory.length > 0) {
+        const img = new Image();
+        img.onload = function() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+        };
+        img.src = drawingHistory.pop();
+      }
+    }
+    
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawingHistory = [];
+      drawingProgress = 0;
+      updateProgress();
+    }
+    
+    function saveCanvas() {
+      const link = document.createElement('a');
+      link.download = 'police-sketch.png';
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+    
+    function updateProgress() {
+      const progressBar = document.getElementById('drawing-progress');
+      const progressText = document.getElementById('progress-text');
+      if (progressBar) progressBar.style.width = drawingProgress + '%';
+      if (progressText) progressText.textContent = `Drawing Progress: ${drawingProgress}%`;
+    }
+    
+    function loadFeatureTemplates() {
+      // Define drawing templates for each facial feature
+      featureTemplates = {
+        "Face Shape": {
+          "Square": () => drawSquareFace(),
+          "Rectangle": () => drawRectangleFace(),
+          "Heart": () => drawHeartFace(),
+          "Diamond": () => drawDiamondFace(),
+          "Triangle": () => drawTriangleFace(),
+          "Oblong": () => drawOblongFace(),
+          "Inverted Triangle": () => drawInvertedTriangleFace(),
+          "Pearl": () => drawPearlFace(),
+          "Round": () => drawRoundFace(),
+          "Oval": () => drawOvalFace()
+        },
+        "Hair Type": {
+          "Bald": () => drawBaldHead(),
+          "Straight": () => drawStraightHair(),
+          "Wavy": () => drawWavyHair(),
+          "Curly": () => drawCurlyHair(),
+          "Coily": () => drawCoilyHair()
+        },
+        "Eyebrow": {
+          "Straight Brow": () => drawStraightBrow(),
+          "Arched Brow": () => drawArchedBrow(),
+          "Thick Brow": () => drawThickBrow(),
+          "Thin Brow": () => drawThinBrow()
+        },
+        "Eye Shape": {
+          "Almonds": () => drawAlmondEyes(),
+          "Round": () => drawRoundEyes(),
+          "Monolid": () => drawMonolidEyes(),
+          "Hooded": () => drawHoodedEyes(),
+          "Upturned": () => drawUpturnedEyes(),
+          "Down Turned": () => drawDownturnedEyes(),
+          "Close Set": () => drawCloseSetEyes(),
+          "Wide Set": () => drawWideSetEyes(),
+          "Deep Set": () => drawDeepSetEyes(),
+          "Portruding": () => drawProtrudingEyes()
+        },
+        "Nose Shape": {
+          "Roman": () => drawRomanNose(),
+          "Greek": () => drawGreekNose(),
+          "Nubian": () => drawNubianNose(),
+          "Hawk": () => drawHawkNose(),
+          "Snub": () => drawSnubNose(),
+          "Bulbous": () => drawBulbousNose(),
+          "Hooked": () => drawHookedNose(),
+          "Flat": () => drawFlatNose(),
+          "Upturned": () => drawUpturnedNose(),
+          "Aquiline": () => drawAquilineNose()
+        },
+        "Lip Shape": {
+          "Full": () => drawFullLips(),
+          "Thin": () => drawThinLips(),
+          "Round": () => drawRoundLips(),
+          "Heart Shaped": () => drawHeartLips(),
+          "Bow Shaped": () => drawBowLips(),
+          "Wide": () => drawWideLips(),
+          "Down Turned": () => drawDownturnedLips(),
+          "Lip Turned": () => drawLipTurnedLips(),
+          "Uneven": () => drawUnevenLips(),
+          "Top Heavy": () => drawTopHeavyLips()
+        },
+        "Facial Hair": {
+          "Beard": () => drawBeard(),
+          "Mustache": () => drawMustache()
+        },
+        "Head/Facial Wear": {
+          "Hat": () => drawHat(),
+          "Glasses": () => drawGlasses(),
+          "Sunglasses": () => drawSunglasses(),
+          "Ski-Mask": () => drawSkiMask(),
+          "Bandana": () => drawBandana(),
+          "Headband": () => drawHeadband()
+        },
+        "Facial Feature": {
+          "Burnt mark": () => drawBurntMark(),
+          "Scars": () => drawScars(),
+          "Acne": () => drawAcne()
+        }
+      };
+    }
+    
+    // Face Shape Drawing Functions
+    function drawSquareFace() {
+      ctx.beginPath();
+      ctx.rect(200, 100, 200, 250);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawRectangleFace() {
+      ctx.beginPath();
+      ctx.rect(180, 80, 240, 300);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawRoundFace() {
+      ctx.beginPath();
+      ctx.arc(300, 225, 100, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawOvalFace() {
+      ctx.beginPath();
+      ctx.ellipse(300, 225, 120, 80, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawHeartFace() {
+      ctx.beginPath();
+      ctx.moveTo(300, 150);
+      ctx.quadraticCurveTo(350, 100, 400, 150);
+      ctx.quadraticCurveTo(400, 200, 350, 250);
+      ctx.quadraticCurveTo(300, 300, 250, 250);
+      ctx.quadraticCurveTo(200, 200, 200, 150);
+      ctx.quadraticCurveTo(250, 100, 300, 150);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawDiamondFace() {
+      ctx.beginPath();
+      ctx.moveTo(300, 100);
+      ctx.lineTo(400, 200);
+      ctx.lineTo(300, 350);
+      ctx.lineTo(200, 200);
+      ctx.closePath();
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawTriangleFace() {
+      ctx.beginPath();
+      ctx.moveTo(300, 100);
+      ctx.lineTo(400, 300);
+      ctx.lineTo(200, 300);
+      ctx.closePath();
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawOblongFace() {
+      ctx.beginPath();
+      ctx.ellipse(300, 225, 100, 120, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawInvertedTriangleFace() {
+      ctx.beginPath();
+      ctx.moveTo(200, 100);
+      ctx.lineTo(400, 100);
+      ctx.lineTo(300, 300);
+      ctx.closePath();
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    function drawPearlFace() {
+      ctx.beginPath();
+      ctx.ellipse(300, 225, 110, 90, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 15;
+      updateProgress();
+    }
+    
+    // Hair Type Drawing Functions
+    function drawBaldHead() {
+      ctx.beginPath();
+      ctx.arc(300, 100, 50, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawStraightHair() {
+      ctx.beginPath();
+      ctx.moveTo(250, 100);
+      ctx.lineTo(350, 100);
+      ctx.lineTo(340, 150);
+      ctx.lineTo(260, 150);
+      ctx.closePath();
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawWavyHair() {
+      ctx.beginPath();
+      ctx.moveTo(250, 100);
+      for (let i = 0; i < 10; i++) {
+        ctx.quadraticCurveTo(250 + i * 10, 90 + (i % 2) * 20, 250 + (i + 1) * 10, 100);
+      }
+      ctx.lineTo(340, 150);
+      ctx.lineTo(260, 150);
+      ctx.closePath();
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawCurlyHair() {
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        ctx.arc(260 + i * 10, 110 + (i % 2) * 10, 8, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawCoilyHair() {
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.arc(250 + i * 8, 105 + (i % 3) * 8, 6, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    // Eyebrow Drawing Functions
+    function drawStraightBrow() {
+      // Left brow
+      ctx.beginPath();
+      ctx.moveTo(250, 185);
+      ctx.lineTo(285, 185);
+      ctx.stroke();
+      // Right brow
+      ctx.beginPath();
+      ctx.moveTo(315, 185);
+      ctx.lineTo(350, 185);
+      ctx.stroke();
+      drawingProgress += 6;
+      updateProgress();
+    }
+
+    function drawArchedBrow() {
+      // Left brow
+      ctx.beginPath();
+      ctx.moveTo(250, 187);
+      ctx.quadraticCurveTo(267, 175, 285, 187);
+      ctx.stroke();
+      // Right brow
+      ctx.beginPath();
+      ctx.moveTo(315, 187);
+      ctx.quadraticCurveTo(333, 175, 350, 187);
+      ctx.stroke();
+      drawingProgress += 6;
+      updateProgress();
+    }
+
+    function drawThickBrow() {
+      // Left thick brow
+      ctx.lineWidth += 2;
+      drawStraightBrow();
+      ctx.lineWidth -= 2;
+    }
+
+    function drawThinBrow() {
+      // Left thin brow
+      const prev = ctx.lineWidth;
+      ctx.lineWidth = Math.max(1, prev - 2);
+      drawStraightBrow();
+      ctx.lineWidth = prev;
+    }
+    
+    // Eye Shape Drawing Functions
+    function drawAlmondEyes() {
+      // Left eye
+      ctx.beginPath();
+      ctx.ellipse(270, 200, 15, 8, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      // Right eye
+      ctx.beginPath();
+      ctx.ellipse(330, 200, 15, 8, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawRoundEyes() {
+      // Left eye
+      ctx.beginPath();
+      ctx.arc(270, 200, 12, 0, 2 * Math.PI);
+      ctx.stroke();
+      // Right eye
+      ctx.beginPath();
+      ctx.arc(330, 200, 12, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawMonolidEyes() {
+      // Left eye
+      ctx.beginPath();
+      ctx.moveTo(255, 200);
+      ctx.lineTo(285, 200);
+      ctx.stroke();
+      // Right eye
+      ctx.beginPath();
+      ctx.moveTo(315, 200);
+      ctx.lineTo(345, 200);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawHoodedEyes() {
+      // Left eye with hood
+      ctx.beginPath();
+      ctx.ellipse(270, 200, 15, 8, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(255, 195);
+      ctx.quadraticCurveTo(270, 190, 285, 195);
+      ctx.stroke();
+      // Right eye with hood
+      ctx.beginPath();
+      ctx.ellipse(330, 200, 15, 8, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(315, 195);
+      ctx.quadraticCurveTo(330, 190, 345, 195);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawUpturnedEyes() {
+      // Left eye
+      ctx.beginPath();
+      ctx.moveTo(255, 205);
+      ctx.quadraticCurveTo(270, 195, 285, 205);
+      ctx.stroke();
+      // Right eye
+      ctx.beginPath();
+      ctx.moveTo(315, 205);
+      ctx.quadraticCurveTo(330, 195, 345, 205);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawDownturnedEyes() {
+      // Left eye
+      ctx.beginPath();
+      ctx.moveTo(255, 195);
+      ctx.quadraticCurveTo(270, 205, 285, 195);
+      ctx.stroke();
+      // Right eye
+      ctx.beginPath();
+      ctx.moveTo(315, 195);
+      ctx.quadraticCurveTo(330, 205, 345, 195);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawCloseSetEyes() {
+      // Close set eyes
+      ctx.beginPath();
+      ctx.arc(280, 200, 10, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(320, 200, 10, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawWideSetEyes() {
+      // Wide set eyes
+      ctx.beginPath();
+      ctx.arc(260, 200, 12, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(340, 200, 12, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawDeepSetEyes() {
+      // Deep set eyes with shadow
+      ctx.beginPath();
+      ctx.arc(270, 200, 12, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(330, 200, 12, 0, 2 * Math.PI);
+      ctx.stroke();
+      // Shadow lines
+      ctx.beginPath();
+      ctx.moveTo(255, 195);
+      ctx.lineTo(285, 195);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(315, 195);
+      ctx.lineTo(345, 195);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    function drawProtrudingEyes() {
+      // Protruding eyes
+      ctx.beginPath();
+      ctx.arc(270, 200, 15, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(330, 200, 15, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 12;
+      updateProgress();
+    }
+    
+    // Nose Shape Drawing Functions
+    function drawRomanNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 220);
+      ctx.quadraticCurveTo(310, 230, 300, 240);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawGreekNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 240);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawNubianNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 220);
+      ctx.quadraticCurveTo(320, 240, 300, 250);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawHawkNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.quadraticCurveTo(290, 200, 300, 220);
+      ctx.quadraticCurveTo(310, 240, 300, 250);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawSnubNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 220);
+      ctx.quadraticCurveTo(290, 230, 300, 240);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawBulbousNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 220);
+      ctx.arc(300, 240, 15, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawHookedNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.quadraticCurveTo(290, 200, 285, 220);
+      ctx.quadraticCurveTo(290, 240, 300, 250);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawFlatNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 220);
+      ctx.moveTo(285, 240);
+      ctx.lineTo(315, 240);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawUpturnedNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.lineTo(300, 220);
+      ctx.quadraticCurveTo(310, 230, 320, 220);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawAquilineNose() {
+      ctx.beginPath();
+      ctx.moveTo(300, 180);
+      ctx.quadraticCurveTo(310, 200, 300, 220);
+      ctx.quadraticCurveTo(290, 240, 300, 250);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    // Lip Shape Drawing Functions
+    function drawFullLips() {
+      // Upper lip
+      ctx.beginPath();
+      ctx.ellipse(300, 260, 25, 8, 0, 0, Math.PI, true);
+      ctx.stroke();
+      // Lower lip
+      ctx.beginPath();
+      ctx.ellipse(300, 270, 25, 10, 0, 0, Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawThinLips() {
+      ctx.beginPath();
+      ctx.moveTo(275, 260);
+      ctx.lineTo(325, 260);
+      ctx.moveTo(275, 270);
+      ctx.lineTo(325, 270);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawRoundLips() {
+      ctx.beginPath();
+      ctx.arc(300, 265, 20, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawHeartLips() {
+      // Upper lip with heart shape
+      ctx.beginPath();
+      ctx.moveTo(275, 260);
+      ctx.quadraticCurveTo(300, 250, 325, 260);
+      ctx.quadraticCurveTo(300, 265, 275, 260);
+      ctx.stroke();
+      // Lower lip
+      ctx.beginPath();
+      ctx.ellipse(300, 270, 25, 8, 0, 0, Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawBowLips() {
+      // Bow shaped lips
+      ctx.beginPath();
+      ctx.moveTo(275, 260);
+      ctx.quadraticCurveTo(300, 255, 325, 260);
+      ctx.quadraticCurveTo(300, 265, 275, 260);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(275, 270);
+      ctx.quadraticCurveTo(300, 275, 325, 270);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawWideLips() {
+      ctx.beginPath();
+      ctx.moveTo(250, 260);
+      ctx.lineTo(350, 260);
+      ctx.moveTo(250, 270);
+      ctx.lineTo(350, 270);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawDownturnedLips() {
+      ctx.beginPath();
+      ctx.moveTo(275, 260);
+      ctx.quadraticCurveTo(300, 265, 325, 260);
+      ctx.moveTo(275, 270);
+      ctx.quadraticCurveTo(300, 275, 325, 270);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawLipTurnedLips() {
+      ctx.beginPath();
+      ctx.moveTo(275, 260);
+      ctx.quadraticCurveTo(300, 255, 325, 260);
+      ctx.moveTo(275, 270);
+      ctx.quadraticCurveTo(300, 265, 325, 270);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawUnevenLips() {
+      ctx.beginPath();
+      ctx.moveTo(275, 260);
+      ctx.lineTo(325, 260);
+      ctx.moveTo(275, 270);
+      ctx.lineTo(325, 270);
+      ctx.stroke();
+      // Uneven line
+      ctx.beginPath();
+      ctx.moveTo(290, 265);
+      ctx.lineTo(310, 265);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawTopHeavyLips() {
+      // Thicker upper lip
+      ctx.beginPath();
+      ctx.ellipse(300, 260, 25, 12, 0, 0, Math.PI, true);
+      ctx.stroke();
+      // Thinner lower lip
+      ctx.beginPath();
+      ctx.ellipse(300, 270, 25, 6, 0, 0, Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    // Facial Hair Drawing Functions
+    function drawBeard() {
+      ctx.beginPath();
+      ctx.moveTo(250, 280);
+      ctx.quadraticCurveTo(300, 320, 350, 280);
+      ctx.quadraticCurveTo(300, 350, 250, 280);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawMustache() {
+      ctx.beginPath();
+      ctx.moveTo(270, 250);
+      ctx.quadraticCurveTo(300, 245, 330, 250);
+      ctx.quadraticCurveTo(300, 255, 270, 250);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    // Head/Facial Wear Drawing Functions
+    function drawHat() {
+      ctx.beginPath();
+      ctx.ellipse(300, 80, 80, 20, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.rect(220, 80, 160, 40);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawGlasses() {
+      // Left lens
+      ctx.beginPath();
+      ctx.arc(270, 200, 20, 0, 2 * Math.PI);
+      ctx.stroke();
+      // Right lens
+      ctx.beginPath();
+      ctx.arc(330, 200, 20, 0, 2 * Math.PI);
+      ctx.stroke();
+      // Bridge
+      ctx.beginPath();
+      ctx.moveTo(290, 200);
+      ctx.lineTo(310, 200);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawSunglasses() {
+      // Left lens
+      ctx.beginPath();
+      ctx.arc(270, 200, 20, 0, 2 * Math.PI);
+      ctx.fillStyle = 'black';
+      ctx.fill();
+      ctx.stroke();
+      // Right lens
+      ctx.beginPath();
+      ctx.arc(330, 200, 20, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      // Bridge
+      ctx.beginPath();
+      ctx.moveTo(290, 200);
+      ctx.lineTo(310, 200);
+      ctx.stroke();
+      ctx.fillStyle = '#000000';
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawSkiMask() {
+      ctx.beginPath();
+      ctx.ellipse(300, 225, 120, 100, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      // Eye holes
+      ctx.beginPath();
+      ctx.arc(270, 200, 15, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(330, 200, 15, 0, 2 * Math.PI);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawBandana() {
+      ctx.beginPath();
+      ctx.moveTo(200, 120);
+      ctx.lineTo(400, 120);
+      ctx.quadraticCurveTo(380, 140, 400, 160);
+      ctx.lineTo(200, 160);
+      ctx.quadraticCurveTo(220, 140, 200, 120);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawHeadband() {
+      ctx.beginPath();
+      ctx.rect(200, 100, 200, 20);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    // Facial Feature Drawing Functions
+    function drawBurntMark() {
+      ctx.beginPath();
+      ctx.arc(350, 180, 15, 0, 2 * Math.PI);
+      ctx.fillStyle = '#8B4513';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#000000';
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawScars() {
+      ctx.beginPath();
+      ctx.moveTo(280, 170);
+      ctx.lineTo(320, 170);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(290, 190);
+      ctx.lineTo(310, 190);
+      ctx.stroke();
+      drawingProgress += 10;
+      updateProgress();
+    }
+    
+    function drawAcne() {
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(280 + i * 10, 170 + (i % 2) * 20, 3, 0, 2 * Math.PI);
+        ctx.fillStyle = '#FF6B6B';
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#000000';
+      drawingProgress += 10;
+      updateProgress();
+    }
+  </script>
+</body>
+</html>
